@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#9fd4ef" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%90%3C/text%3E%3C/svg%3E" />
+    <title>3D 沙灘排球 Beach Volleyball 3D</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <canvas id="gameCanvas" aria-label="3D 沙灘排球遊戲畫面"></canvas>
+
+      <!-- 比分看板 -->
+      <div class="score-sheet" id="scoreSheet" hidden></div>
+
+      <div class="power-panel" id="powerPanel" hidden>
+        <span id="powerLabel">力道</span>
+        <div class="power-track"><div class="power-fill" id="powerFill"></div></div>
+      </div>
+
+      <div class="message-ribbon" id="statusMessage">選擇分數後開始。</div>
+      <div class="commentary-bar" id="commentaryBar" hidden></div>
+      <div class="goal-flash" id="strikeFlash" hidden>得分!</div>
+
+      <div class="touch-controls" id="touchControls">
+        <button id="touchLeft" class="touch-action alt" hidden>◀ 瞄左 (A)</button>
+        <button id="touchRight" class="touch-action alt" hidden>瞄右 (D) ▶</button>
+        <button id="touchRoll" class="touch-action" hidden>🏐 發球</button>
+      </div>
+
+      <div class="hud-buttons">
+        <button id="menuButton">選單</button>
+        <button id="audioButton">音效開啟</button>
+        <button id="cameraButton">視角</button>
+      </div>
+
+      <div class="overlay-shell" id="matchOverlay">
+        <div class="overlay-card">
+          <p class="overlay-eyebrow">沙灘排球</p>
+          <h2 id="overlayTitle">—</h2>
+          <p id="overlayText">—</p>
+          <div class="overlay-actions">
+            <button id="overlayMenuButton">回選單</button>
+            <button id="overlayReplayButton">再來一局</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-screen visible" id="homeScreen">
+        <div class="home-card">
+          <p class="home-eyebrow">BEACH VOLLEYBALL 3D・夏奧 2v2</p>
+          <h1>3D 沙灘排球 🏐</h1>
+          <p class="home-sub">AI 幫你就位、幫你舉球——你只管三個爽快時機:發球、接球、殺球!</p>
+
+          <div class="mode-grid" id="modeCardGrid">
+            <button class="mode-card selected" data-mode="solo">
+              <strong>🏖 沙灘 2v2</strong><span>接球=綠圈亮起按一下;殺球=指針進綠區+A/D 選落點;先到目標分獲勝</span>
+            </button>
+          </div>
+
+          <div class="home-row">
+            <label for="framesSelect">目標分</label>
+            <select id="framesSelect">
+              <option value="7">7 分(快速)</option>
+              <option value="15" selected>15 分(課間)</option>
+              <option value="25">25 分(正規)</option>
+            </select>
+            <label for="difficultySelect">難度</label>
+            <select id="difficultySelect">
+              <option value="kids">幼兒(超寬時機)</option>
+              <option value="child">兒童(寬時機)</option>
+              <option value="easy" selected>入門</option>
+              <option value="normal">標準</option>
+              <option value="hard">職業(對方超會救)</option>
+            </select>
+            <label for="audioSelect">音效</label>
+            <select id="audioSelect">
+              <option value="on" selected>開啟</option>
+              <option value="off">靜音</option>
+            </select>
+          </div>
+
+          <p class="home-hint">全部只用<b>空白鍵(或點畫面/大按鈕)</b>:①我方發球=<b>按住蓄力放開</b>(大力平快、小力吊高) ②對方來球=<b>AI 自動把你移到落點</b>,腳下<b>綠圈亮起的瞬間按一下=完美接球</b> ③隊友自動舉球到網前,<b>指針掃進綠區按一下=重扣</b>,扣之前用 <b>A/D</b> 選要殺左/中/右(地上金圈)。對方會接會殺,難度越高救球越猛。V 鍵換視角。</p>
+          <button class="start-button" id="startMatchButton">開始比賽</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
