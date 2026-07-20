@@ -3,6 +3,7 @@
 // ③殺球=綠區時機+A/D 選左/中/右落點;舉球=隊友自動。對方 AI 接舉殺一條龍。
 // 照 3d-game-kit:判定=畫面(球真實拋物線)、量值可調(7/15/25 分)、V 五檔視角、字幕+人聲、溫柔規則。
 import * as THREE from "three";
+import { animateIdleHead, animateCrowdCheer, EAR_SAFE_PHI } from "./idle-life.js";
 
 export const DIFFICULTY_LABELS = { kids: "幼兒", child: "兒童", easy: "入門", normal: "標準", hard: "職業" };
 // recvWin=接球時機窗(秒)、spikeWin=殺球綠區寬、aiErr=對方失誤率、aiDig=對方救球率、aiSpike=對方殺球威力
@@ -130,43 +131,29 @@ export class VolleyballGame {
       top.position.set(x, 2.6, z);
       g.add(pole, top);
     }
-    // 觀眾(crowd-kit)——場邊兩側
+    // 觀眾——場邊兩側,個別人偶(idle-life:舉手人浪+左右看;決定性擺放,不用 Math.random)
+    this.crowdFigures = [];
     {
-      const N = 48;
-      const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ roughness: 0.9 }), N);
-      const torsos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.32, 0.16), new THREE.MeshStandardMaterial({ roughness: 1 }), N);
-      const eyesW = new THREE.InstancedMesh(new THREE.SphereGeometry(0.032, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffffff }), N * 2);
-      const pupils = new THREE.InstancedMesh(new THREE.SphereGeometry(0.016, 5, 5), new THREE.MeshStandardMaterial({ color: 0x1a1a1a }), N * 2);
-      const mouths = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 6, 6), new THREE.MeshStandardMaterial({ color: 0x8a2e2e }), N);
-      const dummy = new THREE.Object3D();
+      const N = 40;
       const robes = [0xe86a5a, 0x5aa1e8, 0xe8c95a, 0x6b4a2a, 0x4a6b3a, 0xd8d0c0];
       const skins = [0xf2c89a, 0xe6b183, 0xd9a06f];
-      const put = (inst, idx, x, y, z, sx = 1, sy = 1, sz = 1) => {
-        dummy.position.set(x, y, z);
-        dummy.scale.set(sx, sy, sz);
-        dummy.updateMatrix();
-        inst.setMatrixAt(idx, dummy.matrix);
-      };
+      const hairs = [0x2b2119, 0x5a3a1e, 0x171310, 0x3a2a1a];
       for (let i = 0; i < N; i += 1) {
         const side = i % 2 === 0 ? -1 : 1;
-        const x = side * (7.2 + (i % 4 > 1 ? 1.3 : 0) + rand(-0.2, 0.2));
-        const z = -7 + Math.floor(i / 4) * 1.35 + rand(-0.25, 0.25);
-        const y = 1.42 + rand(-0.06, 0.06);
-        const fx = -side, fz = 0;
-        const px = -fz, pz = fx;
-        put(heads, i, x, y, z);
-        heads.setColorAt(i, new THREE.Color(skins[Math.floor(Math.random() * skins.length)]));
-        put(torsos, i, x, y - 0.31, z);
-        torsos.setColorAt(i, new THREE.Color(robes[Math.floor(Math.random() * robes.length)]));
-        put(eyesW, i * 2, x + fx * 0.115 + px * 0.062, y + 0.035, z + fz * 0.115 + pz * 0.062);
-        put(eyesW, i * 2 + 1, x + fx * 0.115 - px * 0.062, y + 0.035, z + fz * 0.115 - pz * 0.062);
-        put(pupils, i * 2, x + fx * 0.145 + px * 0.062, y + 0.035, z + fz * 0.145 + pz * 0.062);
-        put(pupils, i * 2 + 1, x + fx * 0.145 - px * 0.062, y + 0.035, z + fz * 0.145 - pz * 0.062);
-        if (i % 2 === 0) put(mouths, i, x + fx * 0.13, y - 0.055, z, 0.5, 0.45, 1.8);
-        else put(mouths, i, x + fx * 0.135, y - 0.05, z, 0.8, 1.0, 0.8);
+        // 決定性抖動(不用 Math.random,故可重播、Playwright 截圖穩定)
+        const jx = (((i * 37) % 9) - 4) * 0.045;
+        const jz = (((i * 53) % 11) - 5) * 0.05;
+        const rigY = (((i * 29) % 7) - 3) * 0.02;
+        const x = side * (7.2 + (i % 4 > 1 ? 1.3 : 0)) + jx;
+        const z = -7 + Math.floor(i / 4) * 1.35 + jz;
+        const fig = this._makeCrowdFig(skins[(i * 7 + 3) % skins.length], robes[i % robes.length], hairs[(i * 5 + 1) % hairs.length]);
+        fig.rig.position.set(x, rigY, z);
+        fig.rig.rotation.y = -side * Math.PI / 2; // 面向球場中央(頭臉朝內)
+        g.add(fig.rig);
+        // phase=座號×0.9+對側偏移(決定性人浪,此起彼落)
+        const phase = i * 0.9 + (side < 0 ? 0 : 1.7);
+        this.crowdFigures.push({ fig, phase, rigY });
       }
-      this.crowd = heads;
-      g.add(heads, torsos, eyesW, pupils, mouths);
     }
     // 落點目標圈(殺球選區)+接球時機圈
     this.zoneRings = [];
@@ -208,20 +195,42 @@ export class VolleyballGame {
     shorts.position.y = 0.88;
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 8), skin);
     neck.position.y = 1.68;
-    const head = new THREE.Group();
-    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), skin));
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), new THREE.MeshStandardMaterial({ color: [0x2b2119, 0x5a3a1e, 0x171310][Math.floor(Math.random() * 3)], roughness: 0.85 }));
-    hair.position.y = 0.02;
-    hair.rotation.x = -0.2;
-    head.add(hair);
+    // 頭+臉群組(樞紐=頭中心 1.92;各元件局部 y = 絕對 y − 1.92,群組前後視覺零位移)
+    const HC = 1.92;
+    const H = (y) => y - HC;
+    const head = new THREE.Group(); // = headGroup:整顆頭連臉一起轉
+    head.position.y = HC;
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), skin);
+    skull.position.y = H(1.92);
+    // 髮(耳前無髮鐵律,兩件):①頭頂瓜皮帽全周向、下緣落額頭上緣→從正面看有髮、又高於眉/眼/耳不碰兩鬢
+    //  ②後腦髮只披耳後半球 EAR_SAFE_PHI(前緣留在耳後 z<0),披下後腦後頸,絕不繞到耳前臉頰
+    const hairMat = new THREE.MeshStandardMaterial({ color: [0x2b2119, 0x5a3a1e, 0x171310][shirt % 3], roughness: 0.85 });
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.223, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.32), hairMat);
+    hairCap.position.y = H(1.94);
+    const hairBack = new THREE.Mesh(
+      new THREE.SphereGeometry(0.217, 16, 12, EAR_SAFE_PHI.start, EAR_SAFE_PHI.end - EAR_SAFE_PHI.start, Math.PI * 0.12, Math.PI * 0.62),
+      hairMat,
+    );
+    hairBack.position.y = H(1.93);
     const eL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), white);
-    eL.position.set(-0.075, 0.04, 0.175);
+    eL.position.set(-0.075, H(1.96), 0.175);
     const eR = eL.clone(); eR.position.x = 0.075;
+    const pL = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), dark);
+    pL.position.set(-0.075, H(1.96), 0.203);
+    const pR = pL.clone(); pR.position.x = 0.075;
+    const browM = new THREE.MeshBasicMaterial({ color: 0x3a2a1a });
+    const bL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.02), browM);
+    bL.position.set(-0.075, H(2.02), 0.19);
+    const bR = bL.clone(); bR.position.x = 0.075;
+    // 耳:獨立幾何、不被髮遮(在頭側 z=0,髮只在 z<0)
+    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), skin);
+    earL.position.set(-0.205, H(1.905), 0);
+    earL.scale.set(0.6, 1, 0.72);
+    const earR = earL.clone(); earR.position.x = 0.205;
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 6, 10, Math.PI), dark);
-    mouth.position.set(0, -0.08, 0.165);
+    mouth.position.set(0, H(1.84), 0.165);
     mouth.rotation.z = Math.PI;
-    head.add(eL, eR, mouth);
-    head.position.y = 1.92;
+    head.add(skull, hairCap, hairBack, eL, eR, pL, pR, bL, bR, earL, earR, mouth);
     const mkArm = (sx) => {
       const pivot = new THREE.Group();
       const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.52, 4, 8), skin);
@@ -237,8 +246,68 @@ export class VolleyballGame {
     };
     const armL = mkArm(-0.31), armR = mkArm(0.31);
     g.add(chest, shorts, neck, head, mkLeg(-0.12), mkLeg(0.12), armL, armR);
-    g.userData = { armL, armR, head, mouth };
+    g.userData = { armL, armR, headGroup: head, smile: mouth };
     return g;
+  }
+
+  // 觀眾人偶——群組頭臉(耳前無髮)+簡單雙臂(pivot 肩/joint 肘),供 animateCrowdCheer 驅動
+  _makeCrowdFig(skinCol, robeCol, hairCol) {
+    const rig = new THREE.Group();
+    const skinM = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.9 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const darkM = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.16), new THREE.MeshStandardMaterial({ color: robeCol, roughness: 1 }));
+    torso.position.y = 1.11;
+    // 頭群組(樞紐=頭中心 1.42)
+    const HC = 1.42;
+    const H = (y) => y - HC;
+    const headGroup = new THREE.Group();
+    headGroup.position.y = HC;
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), skinM);
+    skull.position.y = H(1.42);
+    // 髮(耳前無髮鐵律,兩件:頭頂全周向瓜皮帽+後腦 EAR_SAFE_PHI 半球,兩鬢與耳前露出)
+    const hairMat = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.9 });
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.32), hairMat);
+    hairCap.position.y = H(1.433);
+    const hairBack = new THREE.Mesh(
+      new THREE.SphereGeometry(0.165, 14, 10, EAR_SAFE_PHI.start, EAR_SAFE_PHI.end - EAR_SAFE_PHI.start, Math.PI * 0.12, Math.PI * 0.62),
+      hairMat,
+    );
+    hairBack.position.y = H(1.427);
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), white);
+    eL.position.set(-0.062, H(1.455), 0.118);
+    const eR = eL.clone(); eR.position.x = 0.062;
+    const pL = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 5), darkM);
+    pL.position.set(-0.062, H(1.455), 0.146);
+    const pR = pL.clone(); pR.position.x = 0.062;
+    // 耳:獨立、不被髮遮(頭側 z=0,髮只在 z<0)
+    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), skinM);
+    earL.position.set(-0.155, H(1.42), 0);
+    earL.scale.set(0.55, 1, 0.7);
+    const earR = earL.clone(); earR.position.x = 0.155;
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), new THREE.MeshStandardMaterial({ color: 0x8a2e2e }));
+    mouth.position.set(0, H(1.36), 0.13);
+    mouth.scale.set(1.5, 0.6, 0.6);
+    headGroup.add(skull, hairCap, hairBack, eL, eR, pL, pR, earL, earR, mouth);
+    // 簡單雙臂:pivot=肩、joint=肘(animateCrowdCheer 舉手人浪用)
+    const mkArm = (sx) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(sx, 1.24, 0);
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.14, 3, 6), skinM);
+      upper.position.y = -0.09;
+      pivot.add(upper);
+      const joint = new THREE.Group();
+      joint.position.y = -0.17;
+      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.12, 3, 6), skinM);
+      fore.position.y = -0.08;
+      joint.add(fore);
+      pivot.add(joint);
+      return { pivot, joint };
+    };
+    const leftArm = mkArm(-0.135);
+    const rightArm = mkArm(0.135);
+    rig.add(torso, headGroup, leftArm.pivot, rightArm.pivot);
+    return { rig, headGroup, leftArm, rightArm };
   }
 
   _buildPlayers() {
@@ -255,6 +324,11 @@ export class VolleyballGame {
     this.mate.rotation.y = Math.PI;
     this.oppA.rotation.y = 0;       // 對方臉朝 +z=面向球網——雙方面對面
     this.oppB.rotation.y = 0;
+    // idle 生動:四位球員頭部偶爾轉頭看+微笑,各給不同相位/週期錯開(不整齊劃一)
+    this.user.userData.glancePhase = 0.0;  this.user.userData.glancePeriod = 5.6;
+    this.mate.userData.glancePhase = 2.3;  this.mate.userData.glancePeriod = 6.4;
+    this.oppA.userData.glancePhase = 4.1;  this.oppA.userData.glancePeriod = 5.9;
+    this.oppB.userData.glancePhase = 1.2;  this.oppB.userData.glancePeriod = 6.9;
     this.scene.add(this.user, this.mate, this.oppA, this.oppB);
   }
 
@@ -594,6 +668,12 @@ export class VolleyballGame {
     // 球
     this.ballMesh.position.copy(this.ball.pos);
     this.ballMesh.rotation.x += dt * 6;
+    // idle 生動:四位球員頭部偶爾轉頭看+微笑(相位錯開),觀眾舉手人浪+左右看
+    for (const pl of [this.user, this.mate, this.oppA, this.oppB]) {
+      const u = pl.userData;
+      animateIdleHead(u.headGroup, u.smile, t, { phase: u.glancePhase, period: u.glancePeriod });
+    }
+    animateCrowdCheer(this.crowdFigures, t);
     // 玩家小動作
     const uJump = this._userJumpT > 0 ? Math.sin((1 - this._userJumpT / 0.5) * Math.PI) * 0.7 : 0;
     this.user.position.y = uJump;
