@@ -3,7 +3,7 @@
 // ③殺球=綠區時機+A/D 選左/中/右落點;舉球=隊友自動。對方 AI 接舉殺一條龍。
 // 照 3d-game-kit:判定=畫面(球真實拋物線)、量值可調(7/15/25 分)、V 五檔視角、字幕+人聲、溫柔規則。
 import * as THREE from "three";
-import { animateIdleHead, animateCrowdCheer, EAR_SAFE_PHI } from "./idle-life.js";
+import { animateIdleHead, animateCrowdCheer, EAR_SAFE_PHI, crowdCheer } from "./idle-life.js";
 
 export const DIFFICULTY_LABELS = { kids: "幼兒", child: "兒童", easy: "入門", normal: "標準", hard: "職業" };
 // recvWin=接球時機窗(秒)、spikeWin=殺球綠區寬、aiErr=對方失誤率、aiDig=對方救球率、aiSpike=對方殺球威力
@@ -293,7 +293,7 @@ export class VolleyballGame {
     const mkArm = (sx) => {
       const pivot = new THREE.Group();
       pivot.position.set(sx, 1.24, 0);
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.14, 3, 6), skinM);
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.22, 3, 6), skinM);
       upper.position.y = -0.09;
       pivot.add(upper);
       const joint = new THREE.Group();
@@ -673,7 +673,7 @@ export class VolleyballGame {
       const u = pl.userData;
       animateIdleHead(u.headGroup, u.smile, t, { phase: u.glancePhase, period: u.glancePeriod });
     }
-    animateCrowdCheer(this.crowdFigures, t);
+    animateCrowdCheer(this.crowdFigures, t, { cheer: crowdCheer(this).stepAt(t) });
     // 玩家小動作
     const uJump = this._userJumpT > 0 ? Math.sin((1 - this._userJumpT / 0.5) * Math.PI) * 0.7 : 0;
     this.user.position.y = uJump;

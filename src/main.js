@@ -5,6 +5,7 @@ import { VolleyballGame, DIFFICULTY_PRESETS } from "./game.js";
 import { AudioManager } from "./audio.js";
 import { loadSettings, saveSettings } from "./storage.js";
 import { speakLine, setVoiceEnabled } from "./voice.js";
+import { crowdCheer } from "./idle-life.js";   // 🙌 得分那一刻:畫面與聲音同一刻
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -105,7 +106,7 @@ game.onEvent = (event) => {
         var __dt = Math.round((Date.now() - (window.__matchT0 || Date.now())) / 1000);
         navigator.sendBeacon?.('https://hfpc-play-stats.summer09201017.workers.dev/api/ping?g=volleyball3d-done&t=' + __dt);
       } } catch (_) {}
-      audio.horn(); audio.cheer(); audio.crowdCheer(1);
+      audio.horn(); audio.cheer(); audio.crowdCheer(1); crowdCheer(game).trigger(1);
       setTimeout(() => audio.stopCrowd(), 3200);
       ui.matchOverlay.classList.add("visible");
       ui.overlayTitle.textContent = event.title;
